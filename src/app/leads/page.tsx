@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Plus, Search, Filter, ArrowRightCircle, Trash2, Edit2, RotateCcw } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
 import { BusinessType, Lead } from "@/types";
 
 const EMPTY_LEAD: Omit<Lead, "id"> = {
@@ -28,6 +29,8 @@ const EMPTY_LEAD: Omit<Lead, "id"> = {
 
 export default function LeadsPage() {
   const { state, addLead, updateLead, deleteLead, convertLeadToOpportunity } = useApp();
+  const { user } = useAuth();
+  const isExecutive = user?.role === "Sales Executive";
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -40,6 +43,7 @@ export default function LeadsPage() {
 
   const filtered = useMemo(() => {
     return state.leads.filter((l) => {
+      if (isExecutive && user?.name && l.assignTo !== user.name) return false;
       if (statusFilter !== "All" && l.status !== statusFilter) return false;
       if (typeFilter !== "All" && l.businessType !== typeFilter) return false;
       if (dateFilter && l.date !== dateFilter) return false;
@@ -50,7 +54,7 @@ export default function LeadsPage() {
       }
       return true;
     });
-  }, [state.leads, statusFilter, typeFilter, dateFilter, searchText]);
+  }, [state.leads, isExecutive, user?.name, statusFilter, typeFilter, dateFilter, searchText]);
 
   const openCreate = () => {
     setEditingLead(null);

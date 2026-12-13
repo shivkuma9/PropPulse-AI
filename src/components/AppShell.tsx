@@ -28,6 +28,9 @@ import {
   PanelLeftOpen,
   LogOut,
   ChevronDown,
+  Sparkles,
+  Kanban,
+  CalendarClock,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -52,8 +55,11 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/leads", label: "Leads", icon: Users },
       { href: "/pipeline", label: "Opportunities", icon: TrendingUp },
+      { href: "/follow-ups", label: "Follow-Up Tracker", icon: CalendarClock },
       { href: "/projects", label: "Projects", icon: Building2 },
       { href: "/properties", label: "Properties", icon: Home },
+      { href: "/matching", label: "Smart Matching", icon: Sparkles },
+      { href: "/shortlisting", label: "Client Shortlisting", icon: Kanban },
       { href: "/crm", label: "Customers & Deals", icon: Handshake },
     ],
   },
@@ -175,7 +181,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.filter(
+          (g) => !(user.role === "Sales Executive" && g.label === "Operations")
+        ).map((group) => (
           <div key={group.label}>
             <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
               {group.label}
@@ -369,7 +377,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="animate-enter flex-1 p-4 sm:p-6">{children}</main>
+        <main className="animate-enter flex-1 p-4 sm:p-6">
+          {user.role === "Sales Executive" &&
+          (pathname.startsWith("/settings") || pathname.startsWith("/reports")) ? (
+            <div className="mx-auto max-w-md rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-xs text-rose-800">
+              <div className="text-sm font-bold">403 — Access Restricted</div>
+              <p className="mt-1">
+                Reports and Master Settings require Admin or Sales Manager access.
+              </p>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
     </div>
   );

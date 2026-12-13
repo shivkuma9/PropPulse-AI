@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, MapPin, Edit2, Trash2, Search } from "lucide-react";
+import { Plus, MapPin, Edit2, Trash2, Search, Check, X, Crosshair } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
 import { formatINR } from "@/lib/format";
 import { BusinessType, Property } from "@/types";
 
@@ -40,6 +41,7 @@ const EMPTY_PROP: Omit<Property, "id" | "createdAt"> = {
   lng: 72.508,
   possessionStatus: "Ready to Move",
   status: "Active",
+  approvalStatus: "Pending",
   source: "Direct Owner",
   windowView: "Garden View",
   commissionMethod: "Percentage",
@@ -49,10 +51,14 @@ const EMPTY_PROP: Omit<Property, "id" | "createdAt"> = {
 };
 
 export default function PropertiesPage() {
-  const { state, addProperty, updateProperty, deleteProperty } = useApp();
+  const { state, addProperty, updateProperty, deleteProperty, updatePropertyApproval } = useApp();
+  const { user } = useAuth();
+  const isAdminOrManager = user?.role === "Admin" || user?.role === "Sales Manager";
   const [search, setSearch] = useState("");
   const [txFilter, setTxFilter] = useState("All");
   const [catFilter, setCatFilter] = useState("All");
+  const [approvalFilter, setApprovalFilter] = useState("All");
+  const [gpsMsg, setGpsMsg] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Property | null>(null);
   const [form, setForm] = useState<Omit<Property, "id" | "createdAt">>(EMPTY_PROP);
@@ -61,6 +67,8 @@ export default function PropertiesPage() {
     return state.properties.filter((p) => {
       if (txFilter !== "All" && p.transactionType !== txFilter) return false;
       if (catFilter !== "All" && p.category !== catFilter) return false;
+      const appSt = p.approvalStatus || "Approved";
+      if (approvalFilter !== "All" && appSt !== approvalFilter) return false;
       if (search) {
         const q = search.toLowerCase();
         const hay = `${p.id} ${p.projectName} ${p.unitNo} ${p.area} ${p.ownerName}`.toLowerCase();
@@ -68,7 +76,26 @@ export default function PropertiesPage() {
       }
       return true;
     });
-  }, [state.properties, txFilter, catFilter, search]);
+  }, [state.properties, txFilter, catFilter, approvalFilter, search]);
+
+  const pinGps = () => {
+    if (!navigator.geolocation) {
+      setGpsMsg("GPS not supported in this browser.");
+      return;
+    }
+    setGpsMsg("Fetching GPS...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((prev) => ({
+          ...prev,
+          lat: Number(pos.coords.latitude.toFixed(5)),
+          lng: Number(pos.coords.longitude.toFixed(5)),
+        }));
+        setGpsMsg("GPS coordinates pinned!");
+      },
+      () => setGpsMsg("Location permission denied.")
+    );
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -151,6 +178,21 @@ export default function PropertiesPage() {
             </option>
           ))}
         </select>
+        <div className="flex gap-1">
+          {["All", "Approved", "Pending", "Rejected"].map((ap) => (
+            <button
+              key={ap}
+              onClick={() => setApprovalFilter(ap)}
+              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                approvalFilter === ap
+                  ? "bg-emerald-600 text-white"
+                  : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              {ap}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -213,9 +255,30 @@ export default function PropertiesPage() {
                     >
                       {prop.status}
                     </span>
+                    <div className="mt-1 text-[10px] font-medium text-slate-500">
+                      Approval: {prop.approvalStatus || "Approved"}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
+                      {isAdminOrManager && (prop.approvalStatus || "Approved") === "Pending" && (
+                        <>
+                          <button
+                            onClick={() => updatePropertyApproval(prop.id, "Approved")}
+                            className="rounded-md bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+                            title="Approve Property"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => updatePropertyApproval(prop.id, "Rejected")}
+                            className="rounded-md bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                            title="Reject Property"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                       <button
                         onClick={() => openEdit(prop)}
                         className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
@@ -398,6 +461,20 @@ export default function PropertiesPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="text-[11px] text-slate-600">
+                  GPS Coordinates: <span className="font-mono font-semibold">{form.lat}, {form.lng}</span>
+                  {gpsMsg && <span className="ml-2 text-emerald-700 font-medium">{gpsMsg}</span>}
+                </div>
+                <button
+                  type="button"
+                  onClick={pinGps}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                >
+                  <Crosshair className="h-3.5 w-3.5" />
+                  Pin My Current GPS Location
+                </button>
               </div>
             </div>
 

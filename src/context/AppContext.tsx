@@ -19,11 +19,14 @@ import {
   DiscoveryItem,
   Employee,
   ExpansionSignal,
+  FollowUpTask,
   Lead,
   MasterCatalog,
   Opportunity,
   Project,
   Property,
+  ShortlistItem,
+  ShortlistStage,
   WatchlistItem,
 } from "@/types";
 
@@ -57,6 +60,12 @@ interface AppContextValue {
   markAlertRead: (id: string) => void;
   markAllAlertsRead: () => void;
   addSignal: (sig: Omit<ExpansionSignal, "id">) => void;
+  addShortlist: (item: Omit<ShortlistItem, "id" | "updatedAt">) => void;
+  updateShortlistStage: (id: string, stage: ShortlistStage) => void;
+  deleteShortlist: (id: string) => void;
+  addFollowUp: (task: Omit<FollowUpTask, "id">) => void;
+  completeFollowUp: (id: string, outcome: string) => void;
+  updatePropertyApproval: (id: string, approvalStatus: "Pending" | "Approved" | "Rejected") => void;
   resetDemoData: () => void;
 }
 
@@ -72,9 +81,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved && active) {
-          const parsed = JSON.parse(saved) as AppState;
+          const parsed = JSON.parse(saved) as Partial<AppState>;
           if (parsed && parsed.leads && parsed.companies) {
-            setState(parsed);
+            setState((prev) => ({
+              ...prev,
+              ...parsed,
+              shortlists: parsed.shortlists ?? prev.shortlists,
+              followUps: parsed.followUps ?? prev.followUps,
+            }));
           }
         }
         const cloudPatch = await loadCloudState();
@@ -438,6 +452,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const addShortlist = (item: Omit<ShortlistItem, "id" | "updatedAt">) => {
+    const id = `SL-${100 + state.shortlists.length + Math.floor(Math.random() * 90 + 10)}`;
+    const updatedAt = new Date().toISOString().slice(0, 10);
+    setState((prev) => ({
+      ...prev,
+      shortlists: [{ ...item, id, updatedAt }, ...prev.shortlists],
+    }));
+  };
+
+  const updateShortlistStage = (id: string, stage: ShortlistStage) => {
+    const updatedAt = new Date().toISOString().slice(0, 10);
+    setState((prev) => ({
+      ...prev,
+      shortlists: prev.shortlists.map((s) =>
+        s.id === id ? { ...s, stage, updatedAt } : s
+      ),
+    }));
+  };
+
+  const deleteShortlist = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      shortlists: prev.shortlists.filter((s) => s.id !== id),
+    }));
+  };
+
+  const addFollowUp = (task: Omit<FollowUpTask, "id">) => {
+    const id = `FU-${200 + state.followUps.length + Math.floor(Math.random() * 90 + 10)}`;
+    setState((prev) => ({
+      ...prev,
+      followUps: [{ ...task, id }, ...prev.followUps],
+    }));
+  };
+
+  const completeFollowUp = (id: string, outcome: string) => {
+    setState((prev) => ({
+      ...prev,
+      followUps: prev.followUps.map((f) =>
+        f.id === id ? { ...f, status: "Completed", outcome } : f
+      ),
+    }));
+  };
+
+  const updatePropertyApproval = (
+    id: string,
+    approvalStatus: "Pending" | "Approved" | "Rejected"
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      properties: prev.properties.map((p) =>
+        p.id === id ? { ...p, approvalStatus } : p
+      ),
+    }));
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setState(INITIAL_APP_STATE);
@@ -473,6 +542,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         markAlertRead,
         markAllAlertsRead,
         addSignal,
+        addShortlist,
+        updateShortlistStage,
+        deleteShortlist,
+        addFollowUp,
+        completeFollowUp,
+        updatePropertyApproval,
         resetDemoData,
       }}
     >

@@ -124,6 +124,7 @@ export interface Property {
   lng: number;
   possessionStatus: string;
   status: "Active" | "Inactive" | "Sold" | "Rented";
+  approvalStatus?: "Pending" | "Approved" | "Rejected";
   source: string;
   windowView: string;
   commissionMethod: "Percentage" | "Fixed";
@@ -319,6 +320,41 @@ export interface AlertItem {
   read: boolean;
 }
 
+export type ShortlistStage =
+  | "Yet to Show"
+  | "Proposed"
+  | "Shortlisted"
+  | "Meeting Scheduled"
+  | "Finalized"
+  | "Dropped";
+
+export interface ShortlistItem {
+  id: string;
+  leadId: string;
+  clientName: string;
+  propertyId: string;
+  propertyTitle: string;
+  area: string;
+  price: number;
+  stage: ShortlistStage;
+  matchScore: number;
+  assignTo: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface FollowUpTask {
+  id: string;
+  leadId: string;
+  clientName: string;
+  assignTo: string;
+  dueDate: string;
+  type: "Call" | "Site Visit" | "Meeting" | "WhatsApp";
+  status: "Pending" | "Completed" | "Overdue";
+  notes: string;
+  outcome: string;
+}
+
 export interface AppState {
   leads: Lead[];
   opportunities: Opportunity[];
@@ -337,4 +373,6 @@ export interface AppState {
   discoveries: DiscoveryItem[];
   watchlists: WatchlistItem[];
   alerts: AlertItem[];
+  shortlists: ShortlistItem[];
+  followUps: FollowUpTask[];
 }
