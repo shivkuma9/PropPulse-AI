@@ -13,26 +13,10 @@ interface AuthContextValue {
   user: AuthUser | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  loginDemo: (role?: AuthUser["role"]) => void;
   logout: () => Promise<void>;
 }
 
 const AUTH_STORAGE_KEY = "proppulse_auth_user_v1";
-
-const DEMO_USERS: Record<string, { password: string; user: AuthUser }> = {
-  "admin@proppulse.ai": {
-    password: "password123",
-    user: { name: "Neha Mehta", email: "admin@proppulse.ai", role: "Admin" },
-  },
-  "manager@proppulse.ai": {
-    password: "password123",
-    user: { name: "Aarav Patel", email: "manager@proppulse.ai", role: "Sales Manager" },
-  },
-  "sales@proppulse.ai": {
-    password: "password123",
-    user: { name: "Priya Shah", email: "sales@proppulse.ai", role: "Sales Executive" },
-  },
-};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -68,10 +52,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const cleanEmail = email.trim().toLowerCase();
-    const demo = DEMO_USERS[cleanEmail];
-    if (demo && demo.password === password) {
-      persistUser(demo.user);
-      return { ok: true };
+
+    // Verify via server-side API route (no passwords in client bundle)
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { ok: boolean; user?: AuthUser };
+        if (data.ok && data.user) {
+          persistUser(data.user);
+          return { ok: true };
+        }
+      }
+    } catch {
+      // Fall through to Supabase Auth
     }
 
     const sb = getSupabaseClient();
@@ -96,13 +93,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: false, error: "Invalid email or password" };
   };
 
-  const loginDemo = (role: AuthUser["role"] = "Admin") => {
-    const match =
-      Object.values(DEMO_USERS).find((d) => d.user.role === role)?.user ||
-      DEMO_USERS["admin@proppulse.ai"].user;
-    persistUser(match);
-  };
-
   const logout = async () => {
     const sb = getSupabaseClient();
     if (sb && isSupabaseConfigured) {
@@ -112,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, loginDemo, logout }}>
+    <AuthContext.Provider value={{ user, ready, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
